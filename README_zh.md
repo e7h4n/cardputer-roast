@@ -37,7 +37,7 @@ Cardputer Roast 把 **M5Stack Cardputer ADV** 变成 **E-Roast / E-Meter621 BLE*
 
 ## 安装与更新（ESP Hub）
 
-本项目现在构建原生 ESP-IDF 应用，通过 ESP Hub 安装。SDK 8 使用 EspHub 2.x 的注册和 Wi-Fi 配置。此前用 1.x Bootloader 注册的设备，需要重新通过 USB 配置才能连接 EspHub 2.x。
+本项目现在构建原生 ESP-IDF 应用，通过 ESP Hub 安装。SDK 9 使用 EspHub 2.x 的注册和 Wi-Fi 配置。此前用 1.x Bootloader 注册的设备，需要重新通过 USB 配置才能连接 EspHub 2.x。
 
 CI 发布原生应用镜像和 SHA-256。Roast 会向 EspHub 上报应用名、应用版本和 SDK 版本。可通过 EspHub OTA（`kind: app`）安装已核验的镜像，也可用 USB 写入 Cardputer-Adv 的 app 分区（0x2a0000）。
 
@@ -101,7 +101,7 @@ Roast 会自动搜索名为 `E-Meter…BLE` 的设备并连接。没有机器想
 
 **O → Wi-Fi settings** 会扫描附近网络。用 Enter 选中，或按 **M** 手动输入 SSID。输完密码后等待连接结果。SDK 在取得 IP 地址后才保存网络。
 
-在已注册的 EspHub 2.x 设备上使用蓝牙配网时，关闭风机，打开 **O → Enter Bootloader** 并连按两次 **Enter**，再用 EspHub Wi-Fi 工具连接设备。
+要通过 EspHub Bootloader 配网，请先关闭风机，打开 **O → Enter Bootloader** 并连按两次 **Enter**。如果设备无法连接 EspHub，可加入它开启的 `EspHub-XXXX` 热点，在 `http://192.168.4.1` 选择 Wi-Fi 网络。
 
 
 EspHub 管理已保存的 Wi-Fi 网络和重连。Roast 获取 IP 后启动 SNTP 校时。固件不再读取或写入 `rn_wifi`，也不提供 BLE Wi-Fi 配网特征。通过 ESP Hub 配置 Wi-Fi。
