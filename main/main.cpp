@@ -38,6 +38,7 @@ extern "C" void app_main(void)
     GetHAL().init();
 
     ESP_ERROR_CHECK(eh_agent_start());
+    ESP_ERROR_CHECK(eh_manage_wifi());
     ESP_ERROR_CHECK(xTaskCreate(start_sntp_when_online, "roast_sntp", 4096, nullptr, 2, nullptr) == pdPASS
                     ? ESP_OK : ESP_ERR_NO_MEM);
     ESP_LOGI("roast", "ESP Hub native roast ready: %s (SDK %s)", native_profile, EH_SDK_VERSION);
