@@ -1265,7 +1265,7 @@ void AppRoast::renderSettings()
     auto whole = [&](const RuleRow& r) { return r.i[0] != nullptr || r.step >= 1; };
     auto value = [&](const RuleRow& r, bool live) {
         if (r.toggle) return std::string(*r.toggle ? "on" : "off");
-        if (r.bootloader) return std::string("BLE provisioning");
+        if (r.bootloader) return std::string("Wi-Fi setup");
         if (r.wifiSettings) return std::string("Scan or enter SSID");
         if (r.network) return clipTo(_netSummary, W - 30 - tw(r.label, F12()), F12());
         if (r.simToggle) return std::string(_link && _link->isSimulated() ? "on" : "off");

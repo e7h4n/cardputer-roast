@@ -52,7 +52,7 @@ Rendered from the firmware's own drawing code by the desktop preview (`tools/pre
 
 ## Install and update with ESP Hub
 
-This project builds a native ESP-IDF application for an ESP Hub-provisioned Cardputer ADV. SDK 8 uses the EspHub 2.x registration and Wi-Fi settings. Boards provisioned with a 1.x bootloader need fresh USB provisioning to connect to EspHub 2.x.
+This project builds a native ESP-IDF application for an ESP Hub-provisioned Cardputer ADV. SDK 9 uses the EspHub 2.x registration and Wi-Fi settings. Boards provisioned with a 1.x bootloader need fresh USB provisioning to connect to EspHub 2.x.
 
 CI publishes the native application binary with its SHA-256. Roast reports its application name, version and SDK version to EspHub. Install the verified binary with EspHub OTA (`kind: app`) or write it over USB to the Cardputer-Adv app partition at 0x2a0000.
 
@@ -131,7 +131,7 @@ Without the cap attached nothing changes.
 
 **O → Wi-Fi settings** scans nearby networks. Choose one with Enter, or press **M** to enter an SSID manually. Enter the password and wait for the connection result. The SDK saves the credentials after obtaining an IP address.
 
-For BLE Wi-Fi provisioning on a registered EspHub 2.x board, turn the fan off, open **O → Enter Bootloader** and press **Enter** twice. Connect to the board with the EspHub Wi-Fi tool.
+To set up Wi-Fi through the EspHub Bootloader, turn the fan off, open **O → Enter Bootloader** and press **Enter** twice. If it cannot connect to EspHub, join the `EspHub-XXXX` hotspot and open `http://192.168.4.1` to select a network.
 
 
 EspHub manages saved Wi-Fi networks and reconnection. Roast starts SNTP after it obtains an IP address. The application no longer reads/writes `rn_wifi` or exposes a BLE Wi-Fi provisioning characteristic. Configure Wi-Fi through ESP Hub.
