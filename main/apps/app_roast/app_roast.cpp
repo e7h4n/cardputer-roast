@@ -183,7 +183,6 @@ void AppRoast::onClose()
     g_activeLink = nullptr;
     _keys.clear();
     // The SDK selects the preserved ESP Hub launcher, without altering NVS or the app image.
-    blankExternal();
     GetHAL().display.fillScreen(0);
     GetHAL().delay(100);
     eh_enter_bootloader();
@@ -243,7 +242,6 @@ void AppRoast::onRunning()
         _lastRender = now;
         _dirty      = false;
     }
-    pumpExternal();
 }
 
 /* --------------------------------- link ---------------------------------- */
@@ -1709,7 +1707,6 @@ void AppRoast::pollSave()
         _linkState = _prevLinkState = LinkState::Off;
         // The summary cannot open the curve library, and Roast restarts after the save.
         std::vector<CurveEntry>().swap(_curves);
-        releaseExternal();
         _saveStarted = sync::Start(sync::Job::SaveRoast, _session.logId());
         if (!_saveStarted) toast("Dropbox save could not start", DROP, 3000);
         _dirty = true;
@@ -1760,7 +1757,6 @@ void AppRoast::resaveEdited()
 bool AppRoast::startJob(sync::Job job, const std::string& arg)
 {
     // BLE + Wi-Fi + TLS do not fit together: close the roaster link first (the app restarts afterwards).
-    releaseExternal();
     if (_link) {
         g_activeLink = nullptr;
         _link->clearQueue();
@@ -1913,7 +1909,6 @@ void AppRoast::openNetwork()
         toast("Stop the fan before Dropbox setup", WARN);
         return;
     }
-    releaseExternal();
     _netWasSim = _link && _link->isSimulated();
     if (_link) {
         g_activeLink = nullptr;

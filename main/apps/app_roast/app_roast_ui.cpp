@@ -35,12 +35,9 @@ Font F19() { return font::s19b(); }
 Font F23() { return font::s23b(); }
 Font F47() { return font::s47b(); }
 
-// What the drawing helpers draw on: the internal screen's canvas, or the external screen's strip (pumpExternal).
-LGFX_Sprite* g_target = nullptr;
-
 lgfx::LovyanGFX& surface()
 {
-    return g_target ? *g_target : GetHAL().drawingSurface();
+    return GetHAL().drawingSurface();
 }
 
 // Draw in full-screen coordinates. LGFX clips each primitive to the current band.
@@ -282,7 +279,7 @@ Strip phaseStrip(int y, int tNow, int dryT, int fcT, float span, int planFc, int
 
 void darken(int y0, int y1)
 {
-    auto& sprite = g_target ? *g_target : GetHAL().renderBuffer();
+    auto& sprite = GetHAL().renderBuffer();
     if (!sprite.getBuffer()) return;
     for (int y = std::max(0, y0 - band.top); y < std::min<int>(sprite.height(), y1 - band.top); y++) {
         for (int x = 0; x < W; x++) {
@@ -325,7 +322,7 @@ void AppRoast::render()
         drawFrame();
         GetHAL().pushCanvas(band.top);
     }
-    band.top = 0;  // the external display translates its own strips
+    band.top = 0;
 }
 
 void AppRoast::drawFrame()
@@ -786,212 +783,6 @@ void AppRoast::renderChart(int x0, int y0, int x1, int y1, bool withText)
             }
         }
     }
-}
-
-/* ======================================================== external screen */
-constexpr int EW = 320, EH = 240, kStripH = 16, kHeadH = 34;
-
-uint32_t AppRoast::externalKey()
-{
-    uint32_t h = 2166136261u;
-    auto mix   = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-    auto mixS  = [&](const std::string& s) {
-        for (unsigned char c : s) mix(c);
-    };
-    mix((uint32_t)_screen);
-    mix((uint32_t)_phase);
-    const Curve* curve = _hasCurve ? &_curve : nullptr;
-    if (curve) {
-        mixS(curve->name);
-        mix(curve->endTime());
-        mix((uint32_t)lroundf(curve->offset * 10));
-        for (auto& p : curve->pts) {
-            mix(p.t);
-            mix((uint32_t)lroundf(p.c * 10));
-            mix((uint32_t)p.tag);
-        }
-    }
-    if (_screen == Screen::Prep || _screen == Screen::Connect) {
-        mix((uint32_t)_linkState);
-        mix(_link && _link->isSimulated());
-    }
-    if (_phase == Phase::Roasting || _phase == Phase::Cooling || _phase == Phase::Done) {
-        mix((uint32_t)_session.lastT());
-        for (int m = 0; m < (int)Mark::Count; m++) mix((uint32_t)_session.markT((Mark)m));
-        mixS(_session.logId());
-        mixS(fmt1(_session.roastedWeight()));
-        mix(linkReady());
-    }
-    return h;
-}
-
-// Before F: when the beans should crack, if they keep their lead (or lag) on the curve until its first-crack
-// temperature. -1: the curve has no first-crack point.
-static int PredictFc(const Curve& c, int t, float bt)
-{
-    int planFc = c.tagTime(PointTag::FCs);
-    if (planFc < 0 || std::isnan(bt)) return -1;
-    float fcTemp = c.at(planFc), lead = bt - c.at(t);
-    for (int s = t; s <= planFc + 300; s++)
-        if (c.at(s) + lead >= fcTemp) return s;
-    return planFc;
-}
-
-// One of the header's four equal cells: a small label over the value, centred.
-static void ExtCell(int col, int o, const std::string& label, const std::string& value, uint32_t c)
-{
-    const int cw = EW / 4, cx = col * cw + cw / 2;
-    if (col > 0) band.drawFastVLine(col * cw, o + 5, kHeadH - 10, LINE);
-    text(cx, o + 2, label, F10(), DIM, Datum::top_center);
-    text(cx, o + 13, value, F19(), c, Datum::top_center);
-}
-
-void AppRoast::renderExternalPlan(int o)
-{
-    const bool sim = _link && _link->isSimulated();
-    const char* link = sim ? "SIM" : linkReady() ? "Connected" : "Connecting";
-    text(12, o + 10, "Roast plan", F11(), DIM);
-    text(EW - 12, o + 10, link, F11(), sim ? WARN : linkReady() ? GO : DIM, Datum::top_right);
-    if (!_hasCurve) {
-        text(12, o + 31, "No curve selected", F16(), INK);
-        text(12, o + 59, "C to pick a curve", F12(), DIM);
-        return;
-    }
-
-    text(12, o + 28, clipTo(_curve.name, EW - 24, F16()), F16(), INK);
-    band.drawFastHLine(12, o + 56, EW - 24, LINE);
-
-    const int fc = _curve.tagTime(PointTag::FCs);
-    const int drop = _curve.tagTime(PointTag::Drop);
-    const int dev = fc > 0 && drop > fc ? drop - fc : 0;
-    auto cell = [&](int x, const char* label, const std::string& value, const std::string& detail) {
-        text(x, o + 73, label, F11(), DIM, Datum::top_center);
-        text(x, o + 98, value, F23(), INK, Datum::top_center);
-        text(x, o + 129, detail, F12(), DIM, Datum::top_center);
-    };
-    auto temperature = [&](int t) {
-        if (t < 0) return std::string("--");
-        std::string value = fmt1(_curve.at(t));
-        if (value.size() > 2 && value.compare(value.size() - 2, 2, ".0") == 0) value.resize(value.size() - 2);
-        return value;
-    };
-    cell(61, "Planned FC °C", temperature(fc), fc >= 0 ? "at " + mmss(fc) : "--");
-    cell(160, "Planned drop °C", temperature(drop), drop >= 0 ? "at " + mmss(drop) : "--");
-    cell(259, "Development", dev > 0 ? mmss(dev) : "--", dev > 0 ? fmt1(100.0f * dev / drop) + "% of total" : "--");
-    band.drawFastVLine(111, o + 73, 69, LINE);
-    band.drawFastVLine(209, o + 73, 69, LINE);
-
-    if (drop <= 0) return;
-    constexpr int start = 14, end = EW - 15, y = 180;
-    band.drawFastHLine(start, o + y, end - start + 1, CURVE);
-    if (dev > 0) {
-        const int crack = start + (end - start) * fc / drop;
-        band.drawFastHLine(crack, o + y, end - crack + 1, FC);
-        dot(crack, o + y, 3, FC);
-        // Keep the labels legible even when first crack and drop are close together.
-        text(std::min(crack, end - 28), o + y + 11, "FC", F10(), DIM, Datum::top_right);
-    }
-    dot(start, o + y, 3, CURVE);
-    dot(end, o + y, 3, DROP);
-    text(start, o + y + 11, "Charge", F10(), DIM);
-    text(end, o + y + 11, "Drop", F10(), DIM, Datum::top_right);
-}
-
-// The external screen's frame, in frame coordinates minus `top`: a header of four equal cells, the chart below it.
-// Roasting: time, bean temperature, RoR, and the first crack expected (before F) or the development left (after F).
-void AppRoast::renderExternal(int top)
-{
-    const int o = -top;
-    bool live   = _phase == Phase::Roasting || _phase == Phase::Cooling;
-    if (live) {
-        int t     = roastT();
-        float bt  = _snap.has(4) ? _snap.bt() : _session.lastBT();
-        float ror = _session.rorNow();
-        ExtCell(0, o, "time", mmss(t), INK);
-        ExtCell(1, o, "bean °C", std::isnan(bt) ? "--" : fmt1(bt), linkReady() ? INK : FAINT);
-        ExtCell(2, o, "RoR °C/min", std::isnan(ror) || _phase == Phase::Cooling ? "--" : fmt1(ror), INK);
-        if (_phase == Phase::Cooling) {
-            int since = _dropMs ? (int)((GetHAL().millis() - _dropMs) / 1000) : 0;
-            ExtCell(3, o, "since drop", mmss(since), FAN);
-        } else if (_dev.active) {
-            // whichever ends the development first: its time, or the drop temperature at the current RoR
-            int left = _dev.plan.dur - (curveT() - _dev.tF);
-            if (!std::isnan(ror) && ror > 0.5f && !std::isnan(bt))
-                left = std::min(left, (int)((_dev.plan.dropBT - bt) / ror * 60));
-            ExtCell(3, o, "dev left", mmss(std::max(0, left)), FC);
-        } else {
-            int fc = PredictFc(_curve, curveT(), bt);
-            ExtCell(3, o, "FC expected", fc >= 0 ? mmss(fc) : "--", FC);
-        }
-    } else if (_phase == Phase::Done) {
-        RoastMetrics m = _session.metrics();
-        ExtCell(0, o, "total", mmss(m.total), INK);
-        ExtCell(1, o, m.dev >= 0 ? "dev " + fmt1(m.devPct) + "%" : "dev", m.dev >= 0 ? mmss(m.dev) : "--", FC);
-        ExtCell(2, o, "drop °C", m.markT[3] >= 0 ? fmt1(m.markBT[3]) : "--", DROP);
-        ExtCell(3, o, "loss", std::isnan(m.lossPct) ? "--" : fmt1(m.lossPct) + "%", INK);
-    } else {
-        renderExternalPlan(o);
-        return;
-    }
-    band.drawFastHLine(0, o + kHeadH, EW, LINE);
-    renderChart(0, o + kHeadH + 2, EW - 1, o + EH - 1, live);
-    if (_phase == Phase::Done)  // which roast: the chart's top right
-        text(EW - 4, o + kHeadH + 5, clipTo(_session.logId() + (_hasCurve ? " · " + _curve.name : ""), EW / 2, F10()),
-             F10(), DIM, Datum::top_right);
-}
-
-// One strip per call keeps the controls responsive while updating the external display.
-void AppRoast::pumpExternal()
-{
-    const bool live = _phase == Phase::Roasting || _phase == Phase::Cooling;
-    const bool visible = live || _screen == Screen::Summary ||
-                         _screen == Screen::Connect || _screen == Screen::Prep;
-    if (!visible) {
-        blankExternal();
-        return;
-    }
-    if (saveBusy()) {  // Keep the completed chart on screen while Wi-Fi + TLS use the heap.
-        if (_extStrip.getBuffer()) releaseExternal();
-        return;
-    }
-    uint32_t now = GetHAL().millis();
-    uint32_t key = live && _extRow >= 0 ? _extKey : externalKey();
-    if (key != _extKey && !live) _extRow = -1;  // discard a partial frame when navigating
-    if (_extRow < 0) {
-        if (key == _extKey || (live && now - _extDrawMs < 1000)) return;
-        if (!_extStrip.getBuffer()) {
-            _extStrip.setColorDepth(16);
-            if (!_extStrip.createSprite(EW, kStripH)) return;  // no heap now: try again later
-        }
-        _extKey    = key;
-        _extDrawMs = now;
-        _extRow    = 0;
-    }
-    g_target = &_extStrip;
-    _extStrip.fillScreen(BG);
-    renderExternal(_extRow * kStripH);
-    g_target = nullptr;
-    _extStrip.pushSprite(&GetHAL().ext, 0, _extRow * kStripH);
-    _extVisible = true;
-    if (++_extRow * kStripH >= EH) {
-        _extRow = -1;
-        if (!live) _extStrip.deleteSprite();  // the panel retains the completed frame
-    }
-}
-
-void AppRoast::blankExternal()
-{
-    if (!_extVisible) return;
-    releaseExternal();
-    GetHAL().ext.fillScreen(0);  // The cap's backlight is wired to 3.3 V.
-    _extVisible = false;
-}
-
-void AppRoast::releaseExternal()
-{
-    _extStrip.deleteSprite();
-    _extRow = -1;
-    _extKey = 0;  // draw again once there is room
 }
 
 /* ================================================================== cool */

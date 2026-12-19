@@ -109,23 +109,7 @@ starts at F). After first crack it outlines the development (its time; the bar u
 The summary shows total time, development percentage and weight loss, the whole roast on the phase bar, first crack
 and the rise to drop, RoR at first crack and 30 s later, peak heater output and curve-following error.
 
-### External screen (Cap TFT V2)
-With Prokuon's [Cap TFT V2](https://github.com/Prokuon/CardputerADV_Cap_TFT_V2) (a 2.8" ILI9341, 320×240) the
-chart has its own screen:
-
-- **Roasting and cooling:** the live chart (bean, target, RoR up to the drop, heater area, marks) under four equal
-  cells: time, bean temperature, RoR, and the next milestone. Before F that is when first crack is expected (the
-  curve's first-crack temperature, reached with BT's current lead or lag on the curve); after F the development left
-  (its time, or sooner the drop temperature at the current RoR); while cooling the time since the drop.
-- **Summary:** the whole roast under four cells: total time, development (time and %), drop temperature, weight
-  loss.
-- **Connect and Prep:** the selected roast plan.
-
-Wiring (as in the Cap TFT V2): SCK 40 and MOSI 14 (shared with the SD card, SPI2), CS 5, DC 6, RST 3; the backlight
-is tied to 3.3 V. The screen takes the bus lock for each write, so the SD card keeps working. There is no frame buffer
-for it (the Cardputer has no PSRAM): each frame is drawn in 320×16 strips, one per loop pass, at most once a second
-and only when something changed. While Wi-Fi and TLS run (sync, saving a roast) the screen keeps its last frame.
-Without the cap attached nothing changes.
+Roast uses only the built-in 240×135 display. Press **Tab** during roasting or cooling to switch between numbers and the live chart. On the summary page, **Tab** shows the full roast curve.
 
 ### ESP Hub networking and Dropbox Bluetooth authorization
 
@@ -488,7 +472,6 @@ The console accepts:
 [MIT](LICENSE). Built on the M5Stack [M5Cardputer-UserDemo](https://github.com/m5stack/M5Cardputer-UserDemo)
 (`CardputerADV` branch, MIT), whose notice is kept in `LICENSE`. Third-party parts keep their own licenses:
 - Space Grotesk font: SIL Open Font License 1.1 (`tools/fonts/OFL.txt`);
-- `main/hal/Panel_ILI9341.hpp`, from LovyanGFX: FreeBSD license (in the file's header);
 - M5GFX, M5Unified, mooncake and mooncake_log, fetched by `fetch_repos.py`: see their repositories.
 
 Everything else in this repository, including the dark-roast preset table in
